@@ -3,19 +3,63 @@
 {% block main %}
 <div class="chatview-wrap">
     <div class="chatview-header">
-        <a class="back-btn" href="{{url_for('chats')}}">⇽</a>
-        <span class="chatview-name">{{chat_display_name}}</span>
-        <span class="chatview-badge">{{"Групповой" if chat.type=="group" else "Личный"}} чат</span>
+        <a class="back-btn" href="{{ url_for('chats') }}">⇽</a>
+        {% if chat.type == "group" %}
+        <img src="{{ url_for('static', filename=chat.avatar_url or 'images/default_group_icon.svg') }}"
+            class="group-avatar" alt="Аватар группы">
+        {% endif %}
+        <span class="chatview-name">{{ chat_display_name }}</span>
+        <span class="chatview-badge">
+            {{ "Групповой" if chat.type == "group" else "Личный" }} чат
+        </span>
+        {% if chat.type == "group" %}
+        <button type="button" class="group-settings-btn"
+                onclick="toggleGroupSettings()">
+            ⚙ Настройки
+        </button>
+        {% endif %}
     </div>
+
+    {% if chat.type == "group" %}
+    <div id="group-settings" class="hidden">
+        <form method="POST"
+              action="{{ url_for('set_group_avatar', chat_id=chat.id) }}"
+              enctype="multipart/form-data"
+              class="group-avatar-form">
+            <label for="group-avatar-input" class="avatar-upload-btn">
+                Выбрать изображение
+            </label>
+            <input type="file"
+                   id="group-avatar-input"
+                   name="avatar"
+                   accept="image/*"
+                   required>
+            <button type="submit" class="group-upload-btn">
+                Загрузить аватар
+            </button>
+        </form>
+        {% if chat.avatar_url != 'images/default_group_icon.svg' %}
+        <form method="POST"
+              action="{{ url_for('delete_group_avatar', chat_id=chat.id) }}">
+    
+            <button type="submit" class="delete-avatar-btn">
+                Удалить аватар
+            </button>
+        </form>
+        {% endif %}
+    </div>
+    {% endif %}
     <ul id="messages-list" class="chatview-messages">
         {% if messages %}
         {% for msg in messages %}
         {% set is_mine = msg.sender_id == session["user_id"] %}
         <li class="msg-item {{ 'mine' if is_mine else 'theirs' }}">
             {% if not is_mine and chat.type == "group" %}
-            <span class="msg-author">{{msg.sender.username if msg.sender else "Удалённый аккаунт"}}</span>
+            <span class="msg-author">
+                {{ msg.sender.username if msg.sender else "Удалённый аккаунт" }}
+            </span>
             {% endif %}
-            <div class="msg-bubble">{{msg.content}}</div>
+            <div class="msg-bubble">{{ msg.content }}</div>
             <span class="msg-time" data-time="{{ msg.sent_at.isoformat() }}Z"></span>
         </li>
         {% endfor %}
@@ -32,16 +76,19 @@
 <script type="text/javascript" charset="utf-8">
     const CHAT_ID = {{ chat.id }};
     const MY_ID = {{ session["user_id"] }};
-    const IS_GROUP = {{ "true" if chat.type== "group" else "false" }};
+    const IS_GROUP = {{ "true" if chat.type == "group" else "false" }};
     const socket = io();
     const list = document.getElementById('messages-list');
     const input = document.getElementById('message-input');
 
+    function toggleGroupSettings() {
+        const settings = document.getElementById("group-settings");
+        settings.classList.toggle("hidden");
+    }
     input.addEventListener("input", () => {
         input.style.height = "auto";
         input.style.height = Math.min(input.scrollHeight, 120) + "px";
     });
-
     input.addEventListener("keydown", (e) => {
         if (e.key === "Enter" && !e.shiftKey) {
             e.preventDefault();
@@ -50,8 +97,7 @@
     });
     function scrollBottom() {
         list.scrollTop = list.scrollHeight;
-    };
-
+    }
     function localizeMessageTimes() {
         document.querySelectorAll(".msg-time").forEach(element => {
             const date = new Date(element.dataset.time);
@@ -62,12 +108,10 @@
             });
         });
     }
-
     function appendMessage({ content, sender, sender_id, sent_at }) {
         const empty = list.querySelector(".msg-empty");
         if (empty) empty.remove();
-        const isMine = sender_id === MY_ID;
-
+        constisMine = sender_id === MY_ID;
         const now = sent_at
             ? new Date(sent_at + "Z").toLocaleTimeString(undefined, {
                 hour: "2-digit",
@@ -77,35 +121,30 @@
                 hour: "2-digit",
                 minute: "2-digit"
             });
-
         const li = document.createElement('li');
         li.className = 'msg-item' + (isMine ? ' mine' : ' theirs');
-
         if (!isMine && IS_GROUP) {
             const author = document.createElement('span');
             author.className = 'msg-author';
             author.textContent = sender || 'Неизвестно';
             li.appendChild(author);
-        };
-
+        }
         const bubble = document.createElement('div');
         bubble.className = 'msg-bubble';
         bubble.textContent = content;
         li.appendChild(bubble);
-
         const time = document.createElement('span');
         time.className = 'msg-time';
         time.textContent = now;
         li.appendChild(time);
-
         list.appendChild(li);
         scrollBottom();
-    };
+    }
     socket.on('connect', function () {
         socket.emit('join', { chat_id: CHAT_ID });
     });
     socket.on('message', (data) => {
-        appendMessage(data)
+        appendMessage(data);
     });
     function sendMessage() {
         const text = input.value.trim();

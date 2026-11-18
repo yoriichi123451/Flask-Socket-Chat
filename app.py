@@ -1,8 +1,10 @@
-from os import error
+import os
+import uuid
 
-from flask import Flask, render_template, request,session,redirect, url_for, flash, jsonify
+from flask import Flask, render_template, request, session, redirect, url_for, flash, jsonify, abort
 from flask_socketio import SocketIO, send, emit, join_room, leave_room
 from flask_sqlalchemy import SQLAlchemy
+from sqlalchemy import select, func
 from sqlalchemy.orm import backref
 from werkzeug.security import generate_password_hash, check_password_hash
 
@@ -11,6 +13,12 @@ app = Flask(__name__)
 app.debug = True
 app.config["SECRET_KEY"] = "Socket5196"
 app.config["SQLALCHEMY_DATABASE_URI"] = "sqlite:///chat.db"
+app.config["MAX_CONTENT_LENGTH"] = 5*1024*1024
+AVATAR_DIR = os.path.join(app.static_folder, "avatars")
+ALLOWED_EXT = {"png", "jfif", "webp", "gif", "jpg", "jpeg"}
+DEFAULT_GROUP_AVATAR = "images/default_group_icon.svg"
+DEFAULT_AVATAR = "images/default_avatar"
+os.makedirs(AVATAR_DIR, exist_ok=True)
 app.secret_key = "SecretKey22814885242"
 socketio = SocketIO(app)
 db = SQLAlchemy(app)
@@ -21,7 +29,7 @@ class User(db.Model):
     username = db.Column(db.String(50), nullable=False)
     password = db.Column(db.String(100), nullable=False)
     bio = db.Column(db.String(500), nullable=True)
-    avatar_url = db.Column(db.String, nullable=True, default="/images/default_avatar.svg")
+    avatar_url = db.Column(db.String, nullable=True, default=DEFAULT_AVATAR)
     language = db.Column(db.String(10), nullable=False, default="ru")
     country = db.Column(db.String(50), nullable=False, default="Ukraine")
     created_at = db.Column(db.DateTime, server_default=db.func.now())
@@ -31,6 +39,7 @@ class Chat(db.Model):
     type = db.Column(db.String(10), nullable=False) #private and group
     name = db.Column(db.String(100), nullable=True)
     created_at = db.Column(db.DateTime, server_default=db.func.now())
+    avatar_url = db.Column(db.String, nullable=True, default=DEFAULT_GROUP_AVATAR)
 
     members = db.relationship("ChatMember", backref="chat", lazy=True)
     messages = db.relationship("Message", backref="chat", lazy=True)
@@ -53,6 +62,29 @@ class Message(db.Model):
 
 with app.app_context():
     db.create_all()
+
+def save_avatar(file, prefix):
+    if not file or not file.filename or "." not in file.filename:
+        return None
+    ext = file.filename.rsplit(".", 1)[-1].lower()
+    if ext not in ALLOWED_EXT:
+        return None
+    name = f"{prefix}_{uuid.uuid4().hex}.{ext}"
+    file.save(os.path.join(AVATAR_DIR, name))
+    return f"avatars/{name}"
+
+def remove_avatar_file(rel_path):
+    if rel_path and rel_path.startswith("avatars/"):
+        path = os.path.join(app.static_folder, rel_path)
+        if os.path.isfile(path):
+            os.remove(path)
+
+def get_group_or_404(chat_id):
+    ChatMember.query.filter_by(chat_id=chat_id, user_id=session["user_id"]).first_or_404()
+    chat = db.get_or_404(Chat, chat_id)
+    if chat.type != "group":
+        abort(404)
+    return chat
 
 @app.route("/", methods=["GET", "POST"])
 def index():
@@ -81,9 +113,17 @@ def chats():
     if not session.get("user_id"):
         return redirect(url_for("login"))
     uid = session["user_id"]
-    user_chats = db.session.query(Chat).join(ChatMember).filter(
-        ChatMember.user_id == uid
-    ).order_by(Chat.created_at.desc()).all() #TODO Sort by last modified
+    last_msg = (
+        select(func.max(Message.sent_at))
+            .where(Message.chat_id == Chat.id)
+            .correlate(Chat)
+            .scalar_subquery()
+    )
+    user_chats = (db.session.query(Chat)
+        .join(ChatMember)
+        .filter(ChatMember.user_id == uid)
+        .order_by(last_msg.desc())
+        .all())
     chats_data = []
     for chat in user_chats:
         if chat.type == "private":
@@ -280,6 +320,44 @@ def search_users():
         User.id != session["user_id"]
     ).limit(10).all()
     return jsonify([{"id": u.id, "username": u.username} for u in users])
+
+@app.route("/chat/<int:chat_id>/avatar", methods=["POST"])
+def set_group_avatar(chat_id):
+    if not session.get("user_id"):
+        return redirect(url_for("login"))
+
+    chat = get_group_or_404(chat_id)
+
+    file = request.files.get("avatar")
+    new_avatar = save_avatar(file, f"group{chat_id}")
+
+    if new_avatar is None:
+        flash("Неверный формат файла или файл не выбран", "error")
+        return redirect(url_for("chat_view", chat_id=chat_id))
+
+    remove_avatar_file(chat.avatar_url)
+    chat.avatar_url = new_avatar
+
+    db.session.commit()
+
+    flash("Аватар группы успешно изменён", "success")
+    return redirect(url_for("chat_view", chat_id=chat_id))
+
+@app.route("/chat/<int:chat_id>/avatar/delete", methods=["POST"])
+def delete_group_avatar(chat_id):
+    if not session.get("user_id"):
+        return redirect(url_for("login"))
+    chat = get_group_or_404(chat_id)
+    remove_avatar_file(chat.avatar_url)
+    chat.avatar_url = DEFAULT_GROUP_AVATAR
+    db.session.commit()
+    flash("Аватар группы удалён", "success")
+    return redirect(url_for("chat_view", chat_id=chat_id))
+
+@app.errorhandler(413)
+def file_too_large(error):
+    flash("Файл слишком большой (максимум 5 МБ)", "error")
+    return redirect(request.referrer or url_for("chats"))
 
 if __name__ == "__main__":
     socketio.run(app, allow_unsafe_werkzeug=True)

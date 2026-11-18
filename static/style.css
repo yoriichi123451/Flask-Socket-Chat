@@ -576,10 +576,6 @@ textarea.profile-value {
     color: #ef4444;
 }
 
-/* ================================
-   Список чатов
-   ================================ */
-
    .chat-list {
     width: 100%;
     max-width: 700px;
@@ -591,19 +587,9 @@ textarea.profile-value {
     box-sizing: border-box;
 }
 
-
-/* ================================
-   Отдельный чат
-   ================================ */
-
 .chat-item {
     margin-bottom: 12px;
 }
-
-
-/* ================================
-   Ссылка чата
-   ================================ */
 
 .chat-link {
     display: flex;
@@ -1556,4 +1542,154 @@ textarea.profile-value {
 
 .chats-empty a:hover {
     background: #3784f5;
+}
+
+.group-avatar {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    object-fit: cover;
+    flex-shrink: 0;
+}
+
+.group-settings-btn {
+    margin-left: auto;
+    cursor: pointer;
+}
+
+#group-settings {
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+#group-settings.hidden {
+    display: none;
+}
+
+.group-settings-btn {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-left: auto;
+    padding: 9px 14px;
+
+    border: 1px solid #475569;
+    border-radius: 10px;
+
+    background: #334155;
+    color: #cbd5f5;
+
+    font-size: 13px;
+    font-weight: 600;
+
+    cursor: pointer;
+    transition: 0.2s ease;
+}
+
+.group-settings-btn:hover {
+    background: #3b82f6;
+    border-color: #3b82f6;
+    color: white;
+    transform: translateY(-1px);
+}
+
+.group-settings-btn:active {
+    transform: translateY(0);
+}
+
+#group-settings {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+
+    padding: 16px 20px;
+
+    background: #263449;
+    border-bottom: 1px solid #334155;
+}
+
+#group-settings.hidden {
+    display: none;
+}
+
+.group-avatar-form {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+#group-avatar-input {
+    display: none;
+}
+
+.avatar-upload-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+
+    padding: 9px 14px;
+
+    border: 1px solid #3b82f6;
+    border-radius: 10px;
+
+    background: #1e293b;
+    color: #cbd5f5;
+
+    font-size: 13px;
+    font-weight: 600;
+
+    cursor: pointer;
+    transition: 0.2s ease;
+}
+
+.avatar-upload-btn:hover {
+    background: #334155;
+    color: white;
+    transform: translateY(-1px);
+}
+
+.group-upload-btn {
+    padding: 9px 15px;
+
+    border: none;
+    border-radius: 10px;
+
+    background: #3b82f6;
+    color: white;
+
+    font-size: 13px;
+    font-weight: 600;
+
+    cursor: pointer;
+    transition: 0.2s ease;
+}
+
+.group-upload-btn:hover {
+    background: #2563eb;
+    transform: translateY(-1px);
+}
+
+#group-settings .delete-avatar-btn {
+    padding: 9px 14px;
+
+    border: 1px solid transparent;
+    border-radius: 10px;
+
+    background: #1e293b;
+    color: #f87171;
+
+    font-size: 13px;
+    font-weight: 600;
+
+    cursor: pointer;
+    transition: 0.2s ease;
+}
+
+#group-settings .delete-avatar-btn:hover {
+    background: #334155;
+    color: #ef4444;
+    transform: translateY(-1px);
 }

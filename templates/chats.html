@@ -16,7 +16,7 @@
             <a class="chat-link" href="{{ url_for('chat_view', chat_id=item.chat.id) }}">
                 <div class="chat-icon">
                     {% if item.chat.type == "group" %}
-                    <img src="{{ url_for('static', filename='images/default_group_icon.svg') }}" alt="">
+                    <img src="{{ url_for('static', filename=item.chat.avatar_url or 'images/default_group_icon.svg') }}">
                     {% else %}
                     <img src="{{ url_for('static', filename='images/default_avatar.svg') }}" alt="">
                     {% endif %}
