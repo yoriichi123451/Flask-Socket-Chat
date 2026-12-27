@@ -268,7 +268,7 @@ textarea.profile-value {
 
 .flash-container {
     position: fixed;
-    right: 50px;
+    left: 300px;
     bottom: 80px;
 }
 
@@ -276,9 +276,17 @@ textarea.profile-value {
     padding: 16px 24px;
     background-color: #020617;
     border-radius: 16px;
-    color: red;
     font-size: 20px;
     list-style: none;
+}
+
+.flash-li.success {
+    color: limegreen;
+    border: solid 2px limegreen;
+}
+.flash-li.error {
+    color: red;
+    border: solid 2px red;
 }
 
 .form {
@@ -967,6 +975,18 @@ textarea.profile-value {
 .msg-item.theirs {
     align-self: flex-start;
     align-items: flex-start;
+}
+
+.msg-system {
+    align-self: center;
+    max-width: 80%;
+    padding: 5px 12px;
+    color: #ffffff;
+    background-color: #26344a;
+    border-radius: 999px;
+    font-size: 12px;
+    text-align: center;
+    word-break: break-word;
 }
 
 .msg-author {
@@ -1692,4 +1712,124 @@ textarea.profile-value {
     background: #334155;
     color: #ef4444;
     transform: translateY(-1px);
+}
+
+.group-settings-divider {
+    width: 100%;
+    border: none;
+    border-top: 1px solid #3b4b61;
+    margin: 8px 0;
+}
+
+.group-rename-form {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+    padding: 14px;
+    background: #1e293b;
+    border-radius: 12px;
+}
+
+.group-rename-form label {
+    color: #cbd5f5;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.group-rename-form input {
+    width: 100%;
+    padding: 11px 13px;
+    box-sizing: border-box;
+
+    border: 1px solid transparent;
+    border-radius: 9px;
+    outline: none;
+
+    background: #334155;
+    color: white;
+
+    font-size: 14px;
+    transition: 0.2s ease;
+}
+
+.group-rename-form input::placeholder {
+    color: #94a3b8;
+}
+
+.group-rename-form input:focus {
+    background: #29384d;
+    border-color: #3b82f6;
+    box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.15);
+}
+
+.group-rename-form button {
+    padding: 10px 15px;
+
+    border: none;
+    border-radius: 9px;
+
+    background: #3b82f6;
+    color: white;
+
+    font-size: 13px;
+    font-weight: 600;
+
+    cursor: pointer;
+    transition: 0.2s ease;
+}
+
+.group-rename-form button:hover {
+    background: #2563eb;
+    transform: translateY(-1px);
+}
+
+.group-rename-form button:active {
+    transform: translateY(0);
+}
+
+.chat-action-form {
+    display: flex;
+    width: 100%;
+}
+
+.danger-btn {
+    width: 100%;
+    padding: 11px 15px;
+
+    border: 1px solid #7f1d1d;
+    border-radius: 10px;
+
+    background: #334155;
+    color: #f87171;
+
+    font-size: 13px;
+    font-weight: 600;
+
+    cursor: pointer;
+    transition: 0.2s ease;
+}
+
+.danger-btn:hover {
+    background: #7f1d1d;
+    border-color: #ef4444;
+    color: white;
+    transform: translateY(-1px);
+}
+
+.danger-btn:active {
+    transform: translateY(0);
+}
+
+.private-delete-form {
+    width: min(900px, calc(100% - 30px));
+    margin: 10px auto;
+    box-sizing: border-box;
+}
+
+.private-delete-form .danger-btn {
+    background: #1e293b;
+}
+
+.private-delete-form .danger-btn:hover {
+    background: #7f1d1d;
 }

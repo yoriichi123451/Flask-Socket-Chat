@@ -19,7 +19,14 @@
         </button>
         {% endif %}
     </div>
-
+    {% if chat.type == "private" %}
+    <form method="POST" action="{{ url_for('delete_group', chat_id=chat.id) }}" class="chat-action-form private-delete-form"
+        onsubmit="return confirm('Удалить этот чат?')">
+        <button type="submit" class="danger-btn">
+            Удалить чат
+        </button>
+    </form>
+    {% endif %}
     {% if chat.type == "group" %}
     <div id="group-settings" class="hidden">
         <form method="POST"
@@ -38,6 +45,20 @@
                 Загрузить аватар
             </button>
         </form>
+        <hr class="group-settings-divider">
+        <form method="POST" action="{{ url_for('rename_group', chat_id=chat.id) }}" class="group-rename-form">
+            <label>Название группы</label>
+            <input type="text" name="name" placeholder="Новое название группы" maxlength="100" required>
+            <button type="submit">
+                Переименовать
+            </button>
+        </form>
+        <form method="POST" action="{{ url_for('delete_group', chat_id=chat.id) }}" class="chat-action-form"
+            onsubmit="return confirm('Покинуть группу?')">
+            <button type="submit" class="danger-btn">
+                Покинуть группу
+            </button>
+        </form>
         {% if chat.avatar_url != 'images/default_group_icon.svg' %}
         <form method="POST"
               action="{{ url_for('delete_group_avatar', chat_id=chat.id) }}">
@@ -52,16 +73,20 @@
     <ul id="messages-list" class="chatview-messages">
         {% if messages %}
         {% for msg in messages %}
-        {% set is_mine = msg.sender_id == session["user_id"] %}
-        <li class="msg-item {{ 'mine' if is_mine else 'theirs' }}">
-            {% if not is_mine and chat.type == "group" %}
-            <span class="msg-author">
-                {{ msg.sender.username if msg.sender else "Удалённый аккаунт" }}
-            </span>
+            {% if msg.sender_id is none %}
+            <li class="msg-system {{ msg.content }}"></li>
+            {% else %}
+            {% set is_mine = msg.sender_id == session["user_id"] %}
+            <li class="msg-item {{ 'mine' if is_mine else 'theirs' }}">
+                {% if not is_mine and chat.type == "group" %}
+                <span class="msg-author">
+                    {{ msg.sender.username if msg.sender else "Удалённый аккаунт" }}
+                </span>
+                {% endif %}
+                <div class="msg-bubble">{{ msg.content }}</div>
+                <span class="msg-time" data-time="{{ msg.sent_at.isoformat() }}Z"></span>
+            </li>
             {% endif %}
-            <div class="msg-bubble">{{ msg.content }}</div>
-            <span class="msg-time" data-time="{{ msg.sent_at.isoformat() }}Z"></span>
-        </li>
         {% endfor %}
         {% else %}
         <li class="msg-empty">Сообщений пока нет</li>
@@ -111,7 +136,7 @@
     function appendMessage({ content, sender, sender_id, sent_at }) {
         const empty = list.querySelector(".msg-empty");
         if (empty) empty.remove();
-        constisMine = sender_id === MY_ID;
+        const isMine = sender_id === MY_ID;
         const now = sent_at
             ? new Date(sent_at + "Z").toLocaleTimeString(undefined, {
                 hour: "2-digit",
@@ -145,6 +170,23 @@
     });
     socket.on('message', (data) => {
         appendMessage(data);
+    });
+    socket.on('chat_removed', (data) => {
+        if (data.chat_id===CHAT_ID) {
+            window.location.href = "{{url_for('chats')}}?removed=" + encodeURIComponent(data.reason || "")
+        }
+    });
+    socket.on('system_message', (data) => {
+        const empty = list.querySelector(".msg-empty");
+        if (empty) empty.remove();
+        const li = document.createElement('li');
+        li.className = "msg-system";
+        li.textContent = data.content;
+        list.appendChild(li);
+        scrollBottom()
+        if (data.name) {
+            document.querySelector(".chatview-name").textContent=data.name
+        }
     });
     function sendMessage() {
         const text = input.value.trim();

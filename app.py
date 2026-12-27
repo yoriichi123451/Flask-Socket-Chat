@@ -17,7 +17,10 @@ app.config["MAX_CONTENT_LENGTH"] = 5*1024*1024
 AVATAR_DIR = os.path.join(app.static_folder, "avatars")
 ALLOWED_EXT = {"png", "jfif", "webp", "gif", "jpg", "jpeg"}
 DEFAULT_GROUP_AVATAR = "images/default_group_icon.svg"
-DEFAULT_AVATAR = "images/default_avatar"
+DEFAULT_AVATAR = "images/default_avatar.svg"
+REMOVED_REASONS = {"deleted_by_peer": "Чат удалён собеседником",
+                   "self_deleted": "Чат удалён",
+                   "left": "Вы покинули группу"}
 os.makedirs(AVATAR_DIR, exist_ok=True)
 app.secret_key = "SecretKey22814885242"
 socketio = SocketIO(app)
@@ -86,25 +89,53 @@ def get_group_or_404(chat_id):
         abort(404)
     return chat
 
+def valid_username(username):
+    allowed_symbols = "_.-"
+    return (
+        3 <= len(username) <= 50
+        and all(char.isalnum() or char in allowed_symbols for char in username)
+    )
+
+def current_username():
+    user = db.session.get(User, session["user_id"])
+    return user.username if user else "Пользователь"
+
+def post_system_message(chat_id, text, **extra):
+    msg = Message(chat_id=chat_id, sender_id=None, content=text)
+    db.session.add(msg)
+    db.session.commit()
+    socketio.emit(
+        "system_message",
+        {"content": text, "sent_at": msg.sent_at.isoformat(),**extra},
+        room=f"chat_{chat_id}"
+    )
+
 @app.route("/", methods=["GET", "POST"])
 def index():
     if not session.get("user_id"):
         return redirect(url_for("login"))
     user = db.get_or_404(User, session.get("user_id"))
     if request.method == "POST":
-        user.username = request.form.get("username")
+        username = request.form.get("username", "").strip()
+        if not valid_username(username):
+            flash("Некорректное имя пользователя", "error")
+            return redirect(url_for("index"))
+        user.username = username
         user.bio = request.form.get("bio")
-        if request.form.get("delete_avatar"):
-            user.avatar_url = "images/default_avatar.svg"
-            session["avatar_url"] = "images/default_avatar.svg"
         file = request.files.get("avatar")
-        if file and file.filename != "":
-            filename = file.filename
-            file.save(f"static/avatars/{filename}")
-            user.avatar_url = f"avatars/{filename}"
-            session["avatar_url"] = f"avatars/{filename}"
+        if file and file.filename:
+            new_avatar = save_avatar(file, f"user{user.id}")
+            if new_avatar is None:
+                flash("Неверный формат файла", "error")
+                return redirect(url_for("index"))
+            remove_avatar_file(user.avatar_url)
+            user.avatar_url = new_avatar
+        elif request.form.get("delete_avatar"):
+            remove_avatar_file(user.avatar_url)
+            user.avatar_url = DEFAULT_AVATAR
         db.session.commit()
         session["username"] = user.username
+        session["avatar_url"] = user.avatar_url
         return redirect(url_for("index"))
     return render_template("index.html", user=user)
 
@@ -112,6 +143,10 @@ def index():
 def chats():
     if not session.get("user_id"):
         return redirect(url_for("login"))
+    reason = request.args.get("removed")
+    if reason in REMOVED_REASONS:
+        flash(REMOVED_REASONS[reason], "info")
+        return redirect(url_for("chats"))
     uid = session["user_id"]
     last_msg = (
         select(func.max(Message.sent_at))
@@ -147,20 +182,14 @@ def register():
     if request.method == "GET":
         return render_template("register.html")
     elif request.method == "POST":
-        username = request.form["username"]
+        username = request.form.get("username", "").strip()
         user_data = dict(request.form)
         if not username:
-            flash("Введите ваше имя пользователя", "error")
-            return render_template(
-                "register.html",
-                **user_data
-            )
-        if len(username) < 3:
-            flash("Ваше имя пользователя слишком короткое, минимум 3 символа")
-            return render_template(
-                "register.html",
-                **user_data
-            )
+            flash("Введите имя пользователя", "error")
+            return render_template("register.html", **user_data)
+        if not valid_username(username):
+            flash("Имя может содержать только буквы, цифры, _, . и - (от 3 до 50 символов)", "error")
+            return render_template("register.html", **user_data)
         password = request.form["password"]
         if not password:
             flash("Придумайте пароль", "error")
@@ -244,6 +273,13 @@ def chat_view(chat_id):
         if other and other.user:
             chat_display_name = other.user.username
     return render_template("chatview.html", chat=chat, messages=messages, chat_display_name=chat_display_name)
+
+@socketio.on('connect')
+def on_connect():
+    uid = session.get("user_id")
+    if not uid:
+        return False
+    join_room(f"user_{uid}")
 
 @socketio.on('join')
 def on_join(data):
@@ -354,10 +390,67 @@ def delete_group_avatar(chat_id):
     flash("Аватар группы удалён", "success")
     return redirect(url_for("chat_view", chat_id=chat_id))
 
+@app.route("/chat/<int:chat_id>/rename", methods=["POST"])
+def rename_group(chat_id):
+    if not session.get("user_id"):
+        return redirect(url_for("login"))
+    chat = get_group_or_404(chat_id)
+    name = (request.form.get("name") or "").strip()
+    if not 1 <= len(name) <= 100:
+        flash("Название группы должно быть в пределах от 1 до 100 символов", "error")
+        return redirect(url_for("chat_view", chat_id=chat_id))
+    if name != chat.name:
+        chat.name = name
+        db.session.commit()
+        post_system_message(
+            chat_id,
+            f"{current_username()} изменил(а) название группы на «{name}»",
+            name=name
+        )
+    flash("Название группы изменено", "success")
+    return redirect(url_for("chat_view", chat_id=chat_id))
+
+@app.route("/chat/<int:chat_id>/delete", methods=["POST"])
+def delete_group(chat_id):
+    if not session.get("user_id"):
+        return redirect(url_for("login"))
+    uid = session.get("user_id")
+    ChatMember.query.filter_by(chat_id=chat_id, user_id=uid).first_or_404()
+    chat = db.get_or_404(Chat, chat_id)
+    member_ids = [m.user_id for m in chat.members]
+    username = current_username()
+    chat_type = chat.type
+    if chat_type == "private":
+        destroy = True
+        notify = {m:("self_deleted" if m == uid else "deleted_by_peer") for m in member_ids}
+        flash("Чат удалён", "success")
+    else:
+        ChatMember.query.filter_by(chat_id=chat_id, user_id=uid).delete()
+        db.session.flush()
+        destroy = ChatMember.query.filter_by(chat_id=chat_id).count() == 0
+        notify = {uid: "left"}
+        flash("Вы покинули группу", "success")
+    if destroy:
+        if chat.type == "group":
+            remove_avatar_file(chat.avatar_url)
+        Message.query.filter_by(chat_id=chat_id).delete()
+        ChatMember.query.filter_by(chat_id=chat_id).delete()
+        db.session.delete(chat)
+    db.session.commit()
+    if chat_type == "group" and not destroy:
+        post_system_message(
+            chat_id,
+            f"{username} покинул(а) группу"
+        )
+    for user_id, reason in notify.items():
+        socketio.emit("chat_removed", {"chat_id":chat_id, "reason": reason}, room=f"user_{user_id}")
+    return redirect(url_for("chats"))
+
 @app.errorhandler(413)
 def file_too_large(error):
     flash("Файл слишком большой (максимум 5 МБ)", "error")
     return redirect(request.referrer or url_for("chats"))
+
 
 if __name__ == "__main__":
     socketio.run(app, allow_unsafe_werkzeug=True)

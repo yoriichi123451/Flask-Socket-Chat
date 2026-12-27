@@ -19,7 +19,17 @@
             </div>
             <div class="profile-row">
                 <p class="profile-text">Имя пользователя:</p>
-                <input type="text" name="username" value="{{ user.username }}" class="profile-value">
+                <input
+                    type="text"
+                    name="username"
+                    value="{{ user.username }}"
+                    class="profile-value"
+                    required
+                    minlength="3"
+                    maxlength="50"
+                    pattern="[a-zA-Zа-яА-ЯёЁіІїЇєЄґҐ0-9_.-]+"
+                    title="Разрешены только буквы, цифры и символы _ . -"
+                >
             </div>
             <div class="profile-row">
                 <p class="profile-text">Био:</p>

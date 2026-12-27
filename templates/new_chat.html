@@ -147,15 +147,19 @@
                     return;
                 }
                 groupSearchResults.innerHTML = filtered.map(user => `
-                <button
-                    type="button"
-                    class="group-user-result"
-                    onclick="addMember(${user.id}, '${escapeHTML(user.username)}')">
-
-                    ${escapeHTML(user.username)}
-
-                </button>
-            `).join("");
+                    <button
+                        type="button"
+                        class="group-user-result"
+                        data-id="${user.id}"
+                        data-username = "${escapeHTML(user.username)}">
+                        ${escapeHTML(user.username)}
+                    </button>
+                `).join("");
+                groupSearchResults.addEventListener("click", (e) => {
+                    const btn = e.target.closest(".group-user-result");
+                    if (!btn) return;
+                    addMember(Number(btn.dataset.id), btn.dataset.username);
+                });
             })
             .catch(error => {
                 console.error(error);
@@ -186,13 +190,13 @@
         selectedUsers.forEach((username, id) => {
             const member = document.createElement("div");
             member.className = "selected-member";
-            member.innerHTML = `
-            <span>${escapeHTML(username)}</span>
-            <button type="button"
-                    onclick="removeMember(${id})">
-                ×
-            </button>
-        `;
+            const name = document.createElement("span");
+            name.textContent = username;
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.textContent = "×";
+            btn.addEventListener("click", () => removeMember(id));
+            member.append(name,btn);
             selectedMembers.appendChild(member);
         });
     }

@@ -41,11 +41,11 @@
         {% endblock %}
     </main>
     <div class="flash-container">
-        {% with messages = get_flashed_messages() %}
+        {% with messages = get_flashed_messages(with_categories=true) %}
         {% if messages %}
         <ul>
-            {% for message in messages %}
-            <li class="flash-li">{{ message }}</li>
+            {% for type, message in messages %}
+            <li class="flash-li {{ type }}">{{ message }}</li>
             {% endfor %}
         </ul>
         {% endif %}
